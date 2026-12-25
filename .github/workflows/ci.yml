@@ -1,0 +1,32 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: { IMAGE: "system-images;android-37.2;google_apis;x86_64" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Install Android
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager emulator platform-tools "platforms;android-37.2" "$IMAGE" > /dev/null
+          echo no | avdmanager create avd -n test -k "$IMAGE" -d pixel_7
+      - run: ./gradlew :nautra:assembleRelease :nautra:assembleDebugAndroidTest
+      - name: Test on an emulator
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          ./gradlew :nautra:connectedDebugAndroidTest
+      - if: failure()
+        run: tail -50 emulator.log; "$ANDROID_HOME/platform-tools/adb" logcat -d -t 400 || true; find nautra/build -name 'TEST-*.xml' -exec cat {} +
