@@ -141,7 +141,10 @@ public class Process internal constructor(
                 "file" -> keep { write(m.getString("path"), decode(m.getString("data"))) }
                 "directory" -> keep { write(m.getString("path"), null) }
                 "gone" -> keep { remove(m.getString("path")) }
-                "refused" -> Refusal(m.optString("name"), m.optInt("port")).let { main.post { if (isRunning) onRefusal(it) } }
+                "refused" -> Refusal.Kind.entries.find { it.name.equals(m.optString("kind"), ignoreCase = true) }?.let { kind ->
+                    val refusal = Refusal(kind, m.optString("name"), m.optInt("port"))
+                    main.post { if (isRunning) onRefusal(refusal) }
+                }
                 "kernel" -> kernelSaid.appendLine(m.optString("text"))
                 "unsupported" -> end(NautraException.Unsupported("WebView ${WebView.getCurrentWebViewPackage()?.versionName} lacks JavaScript Promise Integration"))
                 "exit" -> if (kernelSaid.isNotEmpty()) end(NautraException.Failed(kernelSaid.trim().toString())) else if (ended.complete(m.getInt("code"))) close()

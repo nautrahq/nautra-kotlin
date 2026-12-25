@@ -118,9 +118,26 @@ public class Output(public val isError: Boolean, public val data: ByteArray) {
 /**
  * Something a program tried and was not allowed to do.
  *
- * @property address where an allowed name led, when that is why: to this device or a network that is not public.
+ * @property address where the name led, if that is why.
  */
-public data class Refusal(val host: String, val port: Int, val address: String? = null)
+public data class Refusal(val kind: Kind, val host: String, val port: Int, val address: String? = null) {
+    public enum class Kind {
+        /** No endpoint has this name. */
+        NAME,
+
+        /** The name is allowed, at other ports. */
+        PORT,
+
+        /** The name is allowed, and leads to this device or to a network that is not public. */
+        ADDRESS,
+
+        /** A connection to an address no allowed name stands for. */
+        CONNECTION,
+
+        /** A datagram to such an address. */
+        DATAGRAM,
+    }
+}
 
 /** Why a process has no exit code. */
 public sealed class NautraException(message: String) : Exception(message) {
