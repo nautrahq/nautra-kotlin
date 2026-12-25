@@ -39,7 +39,9 @@ A name you allow is refused if it leads to this device, a private network or any
 
 ## When the app leaves the screen
 
-Android may stop an app that nobody sees. For work that has to go on, run a foreground service of your own while the process runs. If the app was stopped after all, the program goes on from where it was when the app is back, and `onInterruption` says how long that took.
+A process goes on while Android still counts the app among those in use. Once other apps have come in between, Android freezes it: on the emulator, after 15 seconds or so. The program then goes on from where it was when the app is back, and `onInterruption` says how long that took. Whoever it was talking to may have given up on it.
+
+For work that has to go on, run a foreground service of your own while the process runs, of the type that fits the work. With one, a program that wrote a line every 200 ms did so without a pause while other apps were in front.
 
 To keep a storage out of backups, put it under `context.noBackupFilesDir`.
 
