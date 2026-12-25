@@ -136,11 +136,14 @@ class NautraBoxTest {
         val allowed = NautraBox(context, image, network = Network(listOf(Network.Endpoint("pong.example", port, "127.0.0.1"))))
         assertEquals("pong\n", allowed.run(probe("dial", "pong.example:$port")).text)
         // the right host at another port
-        assertEquals(1, allowed.run(probe("dial", "pong.example:${if (port == 9) 10 else 9}")).exitCode)
-        // no network at all
         val refused = Collections.synchronizedList(mutableListOf<Refusal>())
+        val other = if (port == 9) 10 else 9
+        assertEquals(1, allowed.run(probe("dial", "pong.example:$other"), onRefusal = refused::add).exitCode)
+        assertEquals(listOf(Refusal(Refusal.Kind.PORT, "pong.example", other)), refused)
+        refused.clear()
+        // no network at all
         assertEquals(1, NautraBox(context, image).run(probe("dial", "example.com:443"), onRefusal = refused::add).exitCode)
-        assertTrue("$refused", refused.any { it.host.startsWith("example.com") })
+        assertTrue("$refused", refused.any { it.kind == Refusal.Kind.NAME && it.host.startsWith("example.com") })
     }
 
     @Test fun hearsEveryAnswer() = test {
@@ -153,7 +156,7 @@ class NautraBoxTest {
         val wire = Wire(emptySet(), refused::add)
         assertThrows(IOException::class.java) { wire.connect(Network.Endpoint("localhost", port)) }
         assertEquals(1, refused.size)
-        assertEquals("localhost", refused[0].host)
+        assertEquals(Refusal.Kind.ADDRESS to "localhost", refused[0].kind to refused[0].host)
         assertTrue("$refused", refused[0].address in listOf("127.0.0.1", "::1"))
         // unless the address is written out
         wire.connect(Network.Endpoint("localhost", port, "127.0.0.1")).close()

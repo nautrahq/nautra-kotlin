@@ -33,7 +33,12 @@ internal class Wire(private val allowed: Set<Network.Endpoint>, private val onRe
             "open" -> {
                 val name = a.getString("name").lowercase()
                 val port = a.getInt("port")
-                val socket = connect(allowed.firstOrNull { it.host == name && it.port == port } ?: throw IOException("not allowed"))
+                val endpoint = allowed.firstOrNull { it.host == name && it.port == port }
+                if (endpoint == null) {
+                    onRefusal(Refusal(Refusal.Kind.PORT, name, port))
+                    throw IOException("not allowed")
+                }
+                val socket = connect(endpoint)
                 val new = next.getAndIncrement()
                 open[new] = socket
                 if (isOver) close() // it may have ended in between
@@ -63,7 +68,7 @@ internal class Wire(private val allowed: Set<Network.Endpoint>, private val onRe
         val addresses = if (written != null) listOf(written) else {
             val found = InetAddress.getAllByName(to.host).toList()
             found.filter(Addresses::isPublic).ifEmpty {
-                onRefusal(Refusal(to.host, to.port, found.first().hostAddress))
+                onRefusal(Refusal(Refusal.Kind.ADDRESS, to.host, to.port, found.first().hostAddress))
                 throw IOException("not allowed")
             }
         }
