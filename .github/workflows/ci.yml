@@ -7,7 +7,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env: { IMAGE: "system-images;android-37.2;google_apis;x86_64" }
+    env:
+      IMAGE: system-images;android-37.2;google_apis;x86_64
+      ANDROID_AVD_HOME: ${{ github.workspace }}/../avd # avdmanager and the emulator do not agree on where it is otherwise
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -19,6 +21,7 @@ jobs:
       - name: Install Android
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          mkdir -p "$ANDROID_AVD_HOME"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager emulator platform-tools "platforms;android-37.2" "$IMAGE" > /dev/null
           echo no | avdmanager create avd -n test -k "$IMAGE" -d pixel_7
@@ -29,4 +32,4 @@ jobs:
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           ./gradlew :nautra:connectedDebugAndroidTest
       - if: failure()
-        run: tail -50 emulator.log; "$ANDROID_HOME/platform-tools/adb" logcat -d -t 400 || true; find nautra/build -name 'TEST-*.xml' -exec cat {} +
+        run: tail -50 emulator.log; timeout 20 "$ANDROID_HOME/platform-tools/adb" logcat -d -t 400 || true; find nautra/build -name 'TEST-*.xml' -exec cat {} +
